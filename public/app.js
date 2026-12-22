@@ -44,6 +44,11 @@ f.addEventListener('submit', async (e) => {
       return;
     }
 
+    // Guardar token JWT en localStorage
+    if (d.token) {
+      localStorage.setItem('token', d.token);
+    }
+
     showAlert('¡Bienvenido! Redirigiendo...', 'success');
     setTimeout(() => {
       window.location.href = d.redirect || '/';

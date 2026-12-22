@@ -1,0 +1,41 @@
+[build]
+  functions = "netlify/functions"
+  publish = "public"
+
+[dev]
+  port = 3000
+  command = "npm start"
+
+# Redirección de la API a la función serverless de Netlify
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+
+# Rutas de la aplicación (extensiónless → .html)
+[[redirects]]
+  from = "/residente"
+  to = "/residente.html"
+  status = 200
+
+[[redirects]]
+  from = "/seguridad"
+  to = "/seguridad.html"
+  status = 200
+
+[[redirects]]
+  from = "/oficina"
+  to = "/oficina.html"
+  status = 200
+
+[[redirects]]
+  from = "/pagos"
+  to = "/pagos.html"
+  status = 200
+
+# SPA fallback para cualquier ruta no reconocida → index.html (login)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+  conditions = {Path = "^/((?!api|_netlify|uploads|style|app|residente|seguridad|oficina|pagos|sw|manifest|icon).)*$"}

@@ -3,6 +3,16 @@ const userEl = document.getElementById('user');
 const lista = document.getElementById('lista');
 const btnSalir = document.getElementById('salir');
 
+function getToken() {
+  return localStorage.getItem('token');
+}
+
+function authHeaders() {
+  return {
+    'Authorization': 'Bearer ' + getToken()
+  };
+}
+
 // Elementos usuarios
 const fUsuario = document.getElementById('fUsuario');
 const btnCrearUsuario = document.getElementById('btnCrearUsuario');
@@ -14,7 +24,7 @@ const tabBtns = document.querySelectorAll('.tab-btn');
 const tabContents = document.querySelectorAll('.tab-content');
 
 async function cargar() {
-  const r = await fetch(`${API}/usuario`);
+  const r = await fetch(`${API}/usuario`, { headers: authHeaders() });
   if (!r.ok) { window.location.href = '/'; return; }
   const { usuario } = await r.json();
   userEl.textContent = `${usuario.nombre} (${usuario.rol})`;
@@ -23,7 +33,7 @@ async function cargar() {
 
 btnSalir.addEventListener('click', async () => {
   setBtnLoading(btnSalir, true);
-  await fetch(`${API}/logout`, { method: 'POST' });
+  await fetch(`${API}/logout`, { method: 'POST', headers: authHeaders() });
   setBtnLoading(btnSalir, false);
   window.location.href = '/';
 });
@@ -68,7 +78,7 @@ function setBtnLoading(btn, isLoading) {
 }
 
 async function cargarComprobantes() {
-  const r = await fetch(`${API}/pagos/listar`);
+  const r = await fetch(`${API}/pagos/listar`, { headers: authHeaders() });
   const comps = await r.json();
 
   if (comps.length === 0) {
@@ -125,6 +135,7 @@ window.app.cambiarEstado = async (id, estado, btn) => {
 
     const r = await fetch(`${API}/pagos/${id}/estado`, {
       method: 'PUT',
+      headers: authHeaders(),
       body: formData
     });
     if (!r.ok) {
@@ -155,7 +166,7 @@ fUsuario.addEventListener('submit', async (e) => {
 
   const r = await fetch(`${API}/usuarios`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders(),
     body: JSON.stringify({
       nombre: fUsuario.nombre.value.trim(),
       email: fUsuario.email.value.trim(),

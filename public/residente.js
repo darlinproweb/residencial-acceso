@@ -2,6 +2,17 @@ const API = '/api';
 const userEl = document.getElementById('user');
 const btnSalir = document.getElementById('salir');
 
+function getToken() {
+  return localStorage.getItem('token');
+}
+
+function authHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer ' + getToken()
+  };
+}
+
 // Elementos visitas
 const fVisita = document.getElementById('fVisita');
 const btnCrearVisita = document.getElementById('btnCrearVisita');
@@ -57,7 +68,7 @@ function emptyState(msg) {
 
 // ---------- Carga inicial ----------
 async function cargar() {
-  const r = await fetch(`${API}/usuario`);
+  const r = await fetch(`${API}/usuario`, { headers: authHeaders() });
   if (!r.ok) { window.location.href = '/'; return; }
   const { usuario } = await r.json();
   userEl.textContent = `${usuario.nombre} (${usuario.apartamento})`;
@@ -89,7 +100,7 @@ tabBtns.forEach(btn => {
 
 btnSalir.addEventListener('click', async () => {
   setBtnLoading(btnSalir, true);
-  await fetch(`${API}/logout`, { method: 'POST' });
+  await fetch(`${API}/logout`, { method: 'POST', headers: authHeaders() });
   setBtnLoading(btnSalir, false);
   window.location.href = '/';
 });
@@ -102,12 +113,12 @@ fVisita.addEventListener('submit', async (e) => {
 
   const r = await fetch(`${API}/visitas`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders(),
     body: JSON.stringify({
       nombreVisitante: fVisita.nombre.value.trim(),
       motivo: fVisita.motivo.value.trim(),
       fechaValida: fVisita.fecha.value
-      // apartamento se omite: el backend lo toma de la sesión del usuario
+      // apartamento se omite: el backend lo toma del token JWT
     })
   });
   const d = await r.json();
@@ -144,7 +155,7 @@ btnCopiar.addEventListener('click', async () => {
 
 // ---------- Avisos (notificaciones) ----------
 async function cargarNotificaciones() {
-  const r = await fetch(`${API}/notificaciones`);
+  const r = await fetch(`${API}/notificaciones`, { headers: authHeaders() });
   const lista = await r.json();
 
   if (lista.length === 0) {
@@ -184,7 +195,7 @@ function mostrarAlertaNotificacion(notif) {
 
 // ---------- Historial ----------
 async function cargarVisitasHistorial() {
-  const r = await fetch(`${API}/visitas`);
+  const r = await fetch(`${API}/visitas`, { headers: authHeaders() });
   const lista = await r.json();
 
   if (lista.length === 0) {
@@ -216,7 +227,7 @@ async function cargarVisitasHistorial() {
 
 window.app = window.app || {};
 window.app.reenviarQR = async (id) => {
-  const r = await fetch(`${API}/visitas/${id}/qr`);
+  const r = await fetch(`${API}/visitas/${id}/qr`, { headers: authHeaders() });
   const d = await r.json();
   if (!r.ok) { alert(d.error || 'Error obteniendo QR'); return; }
 
@@ -243,7 +254,7 @@ fRecurrente.addEventListener('submit', async (e) => {
   const diasValidos = ['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
   const r = await fetch(`${API}/visitas-recurrentes`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders(),
     body: JSON.stringify({
       nombrePersona: fRecurrente.nombrePersona.value.trim(),
       tipo: fRecurrente.tipoPersona.value,
@@ -287,7 +298,7 @@ fRecurrente.addEventListener('submit', async (e) => {
 });
 
 async function cargarRecurrentes() {
-  const r = await fetch(`${API}/visitas-recurrentes`);
+  const r = await fetch(`${API}/visitas-recurrentes`, { headers: authHeaders() });
   const lista = await r.json();
 
   if (lista.length === 0) {
@@ -314,7 +325,7 @@ async function cargarRecurrentes() {
 window.app.toggleRecurrente = async (id, activo) => {
   await fetch(`${API}/visitas-recurrentes/${id}/estado`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders(),
     body: JSON.stringify({ activo: !activo })
   });
   cargarRecurrentes();

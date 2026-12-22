@@ -55,7 +55,7 @@ tabBtns.forEach(btn => {
 
 btnSalir.addEventListener('click', async () => {
   setBtnLoading(btnSalir, true);
-  await fetch(`${API}/logout`, { method: 'POST' });
+  await fetch(`${API}/logout`, { method: 'POST', headers: authHeaders() });
   setBtnLoading(btnSalir, false);
   window.location.href = '/';
 });
@@ -79,7 +79,7 @@ fPago.addEventListener('submit', async (e) => {
   fd.append('monto', fPago.monto.value);
   fd.append('concepto', fPago.concepto.value.trim());
 
-  const r = await fetch(`${API}/pagos/subir`, { method: 'POST', body: fd });
+  const r = await fetch(`${API}/pagos/subir`, { method: 'POST', headers: authHeaders(), body: fd });
   const d = await r.json();
 
   if (!r.ok) {
@@ -95,7 +95,7 @@ fPago.addEventListener('submit', async (e) => {
 });
 
 async function cargarComprobantes() {
-  const r = await fetch(`${API}/pagos/listar`);
+  const r = await fetch(`${API}/pagos/listar`, { headers: authHeaders() });
   const comps = await r.json();
 
   // Filtrar solo los del residente actual (el backend ya filtra, pero doble seguro)

@@ -8,6 +8,16 @@ const btnEnviarAviso = document.getElementById('btnEnviarAviso');
 const btnSalir = document.getElementById('salir');
 const btnValidarManual = document.getElementById('btnValidarManual');
 
+function getToken() {
+  return localStorage.getItem('token');
+}
+
+function authHeaders() {
+  return {
+    'Authorization': 'Bearer ' + getToken()
+  };
+}
+
 // Tabs
 const tabBtns = document.querySelectorAll('.tab-btn');
 const tabContents = document.querySelectorAll('.tab-content');
@@ -16,7 +26,7 @@ let scanner = null;
 let scannerActive = true;
 
 async function cargar() {
-  const r = await fetch(`${API}/usuario`);
+  const r = await fetch(`${API}/usuario`, { headers: authHeaders() });
   if (!r.ok) { window.location.href = '/'; return; }
   const { usuario } = await r.json();
   userEl.textContent = `${usuario.nombre} - Garita`;
@@ -44,7 +54,7 @@ async function cargar() {
 
 btnSalir.addEventListener('click', async () => {
   setBtnLoading(btnSalir, true);
-  await fetch(`${API}/logout`, { method: 'POST' });
+  await fetch(`${API}/logout`, { method: 'POST', headers: authHeaders() });
   setBtnLoading(btnSalir, false);
   window.location.href = '/';
 });
@@ -103,12 +113,12 @@ async function validar(token) {
 
   try {
     // Primero visita normal
-    let r = await fetch(`${API}/validar/${token}`);
+    let r = await fetch(`${API}/validar/${token}`, { headers: authHeaders() });
     let d = await r.json();
 
     if (!d.valido) {
       // Luego visita recurrente
-      r = await fetch(`${API}/validar-recurrente/${token}`);
+      r = await fetch(`${API}/validar-recurrente/${token}`, { headers: authHeaders() });
       d = await r.json();
     }
 
@@ -157,7 +167,7 @@ fNotif.addEventListener('submit', async (e) => {
 
   const r = await fetch(`${API}/notificar`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders(),
     body: JSON.stringify({
       apartamento: fNotif.apt.value.trim(),
       nombreVisitante: fNotif.nombreV.value.trim(),

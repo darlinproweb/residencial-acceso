@@ -1,6 +1,5 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
-const session = require('express-session');
 const path = require('path');
 const fs = require('fs');
 const bcrypt = require('bcrypt');
@@ -11,41 +10,10 @@ const nodemailer = require('nodemailer');
 const { createClient } = require('@supabase/supabase-js');
 const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
+const jwt = require('jsonwebtoken');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const UPLOADS_DIR = path.join(__dirname, 'uploads');
-
-// En desarrollo / LAN sobre HTTP no se fuerza HTTPS.
-// upgrade-insecure-requests rompe CSS/JS/API al convertirlos a https://
-// en IPs locales que no tienen TLS configurado.
-const isDev = process.env.NODE_ENV !== 'production';
-
-// ---------- Middleware de seguridad global ----------
-app.use(helmet({
-  contentSecurityPolicy: {
-    directives: {
-      defaultSrc: ["'self'"],
-      baseUri: ["'self'"],
-      fontSrc: ["'self'", "https:", "data:"],
-      formAction: ["'self'"],
-      frameAncestors: ["'self'"],
-      imgSrc: ["'self'", "data:"],
-      objectSrc: ["'none'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "https://unpkg.com"],
-      scriptSrcAttr: ["'self'", "'unsafe-inline'"],
-      styleSrc: ["'self'", "https:", "'unsafe-inline'"],
-      // upgrade-insecure-requests solo en producción (HTTPS real).
-      // En desarrollo/LAN sobre HTTP se omite para no romper CSS, JS ni llamadas al API.
-      upgradeInsecureRequests: isDev ? null : [],    },
-  },
-}));
-app.use(helmet.crossOriginResourcePolicy({ policy: 'cross-origin' }));
-
-// Crear carpeta de uploads
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-}
 
 // ---------- Supabase ----------
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -53,11 +21,12 @@ const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 if (!supabaseUrl || !supabaseKey) {
   console.error('⚠️  Faltan variables SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en .env');
-  console.error('   Copia .env.example a .env y configura tus credenciales de Supabase');
-  process.exit(1);
 }
 
 const supabase = createClient(supabaseUrl, supabaseKey);
+
+// ---------- Supabase Storage (en lugar de carpeta uploads local) ----------
+const STORAGE_BUCKET = 'comprobantes';
 
 // ---------- Email (Nodemailer) ----------
 let transporter = null;
@@ -106,53 +75,77 @@ async function verifyPassword(s, hash) {
   return await bcrypt.compare(s, hash);
 }
 
-// ---------- Middleware ----------
-app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public'), {
-  cacheControl: false,
-  setHeaders: (res, filePath) => {
-    if (filePath.endsWith('manifest.json')) {
-      res.set('Content-Type', 'application/manifest+json');
-    }
-    if (filePath.endsWith('sw.js')) {
-      res.set('Content-Type', 'application/javascript');
-      res.set('Service-Worker-Allowed', '/');
-      res.set('Cache-Control', 'no-cache');
-    }
-  }
+// ---------- JWT Auth (reemplaza a express-session) ----------
+function generarToken(usuario) {
+  return jwt.sign(
+    {
+      id: usuario.id,
+      nombre: usuario.nombre,
+      email: usuario.email,
+      rol: usuario.rol,
+      apartamento: usuario.apartamento
+    },
+    process.env.JWT_SECRET || 'residencial-jwt-secreto',
+    { expiresIn: '24h' }
+  );
+}
+
+function autenticado(req, res, next) {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+  if (!token) return res.status(401).json({ error: 'No autenticado' });
+
+  jwt.verify(token, process.env.JWT_SECRET || 'residencial-jwt-secreto', (err, usuario) => {
+    if (err) return res.status(403).json({ error: 'Token invalido o expirado' });
+    req.usuario = usuario;
+    next();
+  });
+}
+
+function rol(rolName) {
+  return (req, res, next) => {
+    if (req.usuario.rol !== rolName) return res.status(403).json({ error: 'Acceso denegado' });
+    next();
+  };
+}
+
+// ---------- Middleware de seguridad global ----------
+const isDev = process.env.NODE_ENV !== 'production';
+
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      baseUri: ["'self'"],
+      fontSrc: ["'self'", "https:", "data:"],
+      formAction: ["'self'"],
+      frameAncestors: ["'self'"],
+      imgSrc: ["'self'", "data:"],
+      objectSrc: ["'none'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "https://unpkg.com"],
+      scriptSrcAttr: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "https:", "'unsafe-inline'"],
+      upgradeInsecureRequests: isDev ? null : [],
+    },
+  },
 }));
-app.use('/uploads', express.static(UPLOADS_DIR, { cacheControl: false }));
-// No-cache middleware for mobile/dev
+app.use(helmet.crossOriginResourcePolicy({ policy: 'cross-origin' }));
+
+app.use(express.json());
+
+// No-cache middleware
 app.use((req, res, next) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.set('Pragma', 'no-cache');
   res.set('Expires', '0');
   next();
 });
-app.use(session({
-  secret: process.env.SESSION_SECRET || 'residencial-secreto',
-  resave: false,
-  saveUninitialized: false,
-  cookie: { maxAge: 1000 * 60 * 60 * 24 }
-}));
-
-function autenticado(req, res, next) {
-  if (!req.session.usuario) return res.status(401).json({ error: 'No autenticado' });
-  next();
-}
-
-function rol(rolName) {
-  return (req, res, next) => {
-    if (req.session.usuario.rol !== rolName) return res.status(403).json({ error: 'Acceso denegado' });
-    next();
-  };
-}
 
 // ---------- Rate limiting para login ----------
 const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutos
+  windowMs: 15 * 60 * 1000,
   max: 10,
-  message: { error: 'Demasiados intentos de inicio de sesión. Intenta de nuevo en 15 minutos.' },
+  message: { error: 'Demasiados intentos de inicio de sesion. Intenta de nuevo en 15 minutos.' },
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -166,22 +159,18 @@ app.post('/api/login', loginLimiter, async (req, res) => {
     .eq('email', email)
     .single();
 
-  if (error || !data) return res.status(401).json({ error: 'Credenciales inválidas' });
+  if (error || !data) return res.status(401).json({ error: 'Credenciales invalidas' });
 
   const passwordValida = await verifyPassword(password, data.password_hash);
-  if (!passwordValida) return res.status(401).json({ error: 'Credenciales inválidas' });
+  if (!passwordValida) return res.status(401).json({ error: 'Credenciales invalidas' });
 
-  req.session.usuario = {
-    id: data.id, nombre: data.nombre, email: data.email,
-    rol: data.rol, apartamento: data.apartamento
-  };
-
+  const token = generarToken(data);
   const redirect = data.rol === 'residente' ? '/residente' : data.rol === 'seguridad' ? '/seguridad' : '/oficina';
-  res.json({ ok: true, redirect });
+  res.json({ ok: true, token, redirect });
 });
 
 app.post('/api/logout', (req, res) => {
-  req.session.destroy(() => res.json({ ok: true }));
+  res.json({ ok: true });
 });
 
 // ---------- Oficina: Crear usuario residente ----------
@@ -191,7 +180,6 @@ app.post('/api/usuarios', autenticado, rol('oficina'), async (req, res) => {
     return res.status(400).json({ error: 'Todos los campos son requeridos' });
   }
 
-  // Verificar que el email no exista
   const { data: existente } = await supabase
     .from('usuarios')
     .select('id')
@@ -220,22 +208,17 @@ app.post('/api/usuarios', autenticado, rol('oficina'), async (req, res) => {
 });
 
 app.get('/api/usuario', autenticado, (req, res) => {
-  res.json({ usuario: req.session.usuario });
+  res.json({ usuario: req.usuario });
 });
 
-// ---------- Vistas ----------
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
-app.get('/residente', autenticado, rol('residente'), (req, res) => res.sendFile(path.join(__dirname, 'public', 'residente.html')));
-app.get('/seguridad', autenticado, rol('seguridad'), (req, res) => res.sendFile(path.join(__dirname, 'public', 'seguridad.html')));
-app.get('/oficina', autenticado, rol('oficina'), (req, res) => res.sendFile(path.join(__dirname, 'public', 'oficina.html')));
-app.get('/pagos', autenticado, (req, res) => res.sendFile(path.join(__dirname, 'public', 'pagos.html')));
+// Las vistas HTML se sirven directamente desde Netlify (public/), no desde Express.
 
 // ---------- Residente: Visitas ----------
 app.get('/api/visitas', autenticado, rol('residente'), async (req, res) => {
   const { data, error } = await supabase
     .from('visitas')
     .select('*')
-    .eq('residente_id', req.session.usuario.id)
+    .eq('residente_id', req.usuario.id)
     .order('fecha_creacion', { ascending: false });
   res.json(data || []);
 });
@@ -247,18 +230,18 @@ app.post('/api/visitas', autenticado, rol('residente'), async (req, res) => {
   if (fechaValida) {
     const hoy = new Date().toISOString().split('T')[0];
     if (fechaValida < hoy) {
-      return res.status(400).json({ error: 'La fecha válida no puede ser en el pasado' });
+      return res.status(400).json({ error: 'La fecha valida no puede ser en el pasado' });
     }
   }
 
-  const apartamentoDestino = req.session.usuario.apartamento;
+  const apartamentoDestino = req.usuario.apartamento;
   const token = uuidv4();
   const { data, error } = await supabase
     .from('visitas')
     .insert([{
       token,
-      residente_id: req.session.usuario.id,
-      residente_nombre: req.session.usuario.nombre,
+      residente_id: req.usuario.id,
+      residente_nombre: req.usuario.nombre,
       residente_apartamento: apartamentoDestino,
       nombre_visitante: nombreVisitante,
       apartamento: apartamentoDestino,
@@ -284,10 +267,9 @@ app.get('/api/validar/:token', autenticado, rol('seguridad'), async (req, res) =
     .eq('token', req.params.token)
     .single();
 
-  if (error || !visita) return res.json({ valido: false, motivo: 'QR no válido' });
+  if (error || !visita) return res.json({ valido: false, motivo: 'QR no valido' });
   if (visita.usado) return res.json({ valido: false, motivo: 'QR ya usado' });
 
-  // Opcional: validar fecha
   if (visita.fecha_valida) {
     const hoy = new Date().toISOString().split('T')[0];
     if (visita.fecha_valida < hoy) {
@@ -295,18 +277,16 @@ app.get('/api/validar/:token', autenticado, rol('seguridad'), async (req, res) =
     }
   }
 
-  // Marcar como usado
   await supabase
     .from('visitas')
     .update({ usado: true, fecha_uso: new Date().toISOString() })
     .eq('id', visita.id);
 
-  // Historial
   await supabase.from('historial').insert([{
     visita_id: visita.id,
     tipo: 'permitido',
     observacion: 'Acceso autorizado',
-    usuario: req.session.usuario.nombre
+    usuario: req.usuario.nombre
   }]);
 
   res.json({
@@ -341,7 +321,7 @@ app.post('/api/notificar', autenticado, rol('seguridad'), async (req, res) => {
     mensaje: mensaje || '',
     leido: false,
     fecha_creacion: new Date().toISOString(),
-    notificado_por: req.session.usuario.nombre
+    notificado_por: req.usuario.nombre
   }]);
 
   res.json({ ok: true });
@@ -351,7 +331,7 @@ app.get('/api/notificaciones', autenticado, rol('residente'), async (req, res) =
   const { data } = await supabase
     .from('notificaciones')
     .select('*')
-    .eq('residente_id', req.session.usuario.id)
+    .eq('residente_id', req.usuario.id)
     .order('fecha_creacion', { ascending: false });
   res.json(data || []);
 });
@@ -359,67 +339,79 @@ app.get('/api/notificaciones', autenticado, rol('residente'), async (req, res) =
 // ---------- Pagos: Subir comprobante ----------
 const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.pdf'];
 
-const storage = multer.diskStorage({
-  destination: UPLOADS_DIR,
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const safeName = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
-    cb(null, `${Date.now()}_${safeName}${ext}`);
-  }
-});
+const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
   const ext = path.extname(file.originalname).toLowerCase();
   if (!ALLOWED_EXTENSIONS.includes(ext)) {
-    return cb(new Error(`Extensión no permitida. Extensiones válidas: ${ALLOWED_EXTENSIONS.join(', ')}`), false);
+    return cb(new Error('Extension no permitida. Validas: ' + ALLOWED_EXTENSIONS.join(', ')), false);
   }
   cb(null, true);
 };
 
 const upload = multer({
   storage,
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter
 });
 
-// ---------- Multer para facturas de oficina ----------
-const storageFactura = multer.diskStorage({
-  destination: UPLOADS_DIR,
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const safeName = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
-    cb(null, `factura_${Date.now()}_${safeName}${ext}`);
-  }
-});
-
+const storageFactura = multer.memoryStorage();
 const fileFilterFactura = (req, file, cb) => {
   const ext = path.extname(file.originalname).toLowerCase();
   if (!ALLOWED_EXTENSIONS.includes(ext)) {
-    return cb(new Error(`Extensión no permitida. Extensiones válidas: ${ALLOWED_EXTENSIONS.join(', ')}`), false);
+    return cb(new Error('Extension no permitida. Validas: ' + ALLOWED_EXTENSIONS.join(', ')), false);
   }
   cb(null, true);
 };
 
 const uploadFactura = multer({
   storage: storageFactura,
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: fileFilterFactura
 });
+
+async function uploadToSupabaseStorage(buffer, originalName, prefix) {
+  const ext = path.extname(originalName).toLowerCase();
+  const safeName = path.basename(originalName, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
+  const fileName = prefix + Date.now() + '_' + safeName + ext;
+
+  const { error } = await supabase.storage.from(STORAGE_BUCKET).upload(fileName, buffer, {
+    contentType: 'application/octet-stream', upsert: false
+  });
+
+  if (error) throw error;
+
+  const { data: urlData } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(fileName);
+
+  return {
+    fileName: fileName,
+    ruta: urlData.publicUrl,
+    nombreOriginal: originalName
+  };
+}
+
 
 app.post('/api/pagos/subir', autenticado, rol('residente'), upload.single('archivo'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Archivo requerido' });
 
   const { mes, ano, monto, concepto } = req.body;
 
+  let archivoInfo;
+  try {
+    archivoInfo = await uploadToSupabaseStorage(req.file.buffer, req.file.originalname, 'comprobante_');
+  } catch (err) {
+    return res.status(500).json({ error: 'Error al subir archivo al almacenamiento: ' + err.message });
+  }
+
   const { data, error } = await supabase
     .from('comprobantes')
     .insert([{
-      residente_id: req.session.usuario.id,
-      residente_nombre: req.session.usuario.nombre,
-      residente_apartamento: req.session.usuario.apartamento,
-      archivo: req.file.filename,
-      nombre_original: req.file.originalname,
-      ruta: `/uploads/${req.file.filename}`,
+      residente_id: req.usuario.id,
+      residente_nombre: req.usuario.nombre,
+      residente_apartamento: req.usuario.apartamento,
+      archivo: archivoInfo.fileName,
+      nombre_original: archivoInfo.nombreOriginal,
+      ruta: archivoInfo.ruta,
       mes: parseInt(mes),
       ano: parseInt(ano),
       monto: parseFloat(monto) || 0,
@@ -432,7 +424,6 @@ app.post('/api/pagos/subir', autenticado, rol('residente'), upload.single('archi
 
   if (error) return res.status(500).json({ error: error.message });
 
-  // Email a la oficina
   const { data: oficina } = await supabase
     .from('usuarios')
     .select('email')
@@ -442,36 +433,31 @@ app.post('/api/pagos/subir', autenticado, rol('residente'), upload.single('archi
   if (oficina && oficina.email) {
     await enviarEmail({
       to: oficina.email,
-      subject: `Nuevo comprobante - ${req.session.usuario.apartamento}`,
-      html: `
-        <h2>Nuevo comprobante de mantenimiento</h2>
-        <p>${req.session.usuario.nombre} (${req.session.usuario.apartamento}) - Mes ${mes}/${ano}</p>
-        <p>Monto: $${monto}</p>
-        <p>Concepto: ${concepto || '-'}</p>
-      `,
-      attachments: [{ filename: req.file.originalname, path: req.file.path }]
+      subject: 'Nuevo comprobante - ' + req.usuario.apartamento,
+      html: '<h2>Nuevo comprobante de mantenimiento</h2>' +
+        '<p>' + req.usuario.nombre + ' (' + req.usuario.apartamento + ') - Mes ' + mes + '/' + ano + '</p>' +
+        '<p>Monto: $' + monto + '</p>' +
+        '<p>Concepto: ' + (concepto || '-') + '</p>' +
+        '<p>Archivo: <a href="' + archivoInfo.ruta + '">' + archivoInfo.nombreOriginal + '</a></p>'
     }).catch((err) => console.error('Error enviando email a oficina:', err.message));
   }
 
   res.json({ ok: true, comprobante: data });
 });
 
-// ---------- Pagos: Listar ----------
 app.get('/api/pagos/listar', autenticado, async (req, res) => {
   let query = supabase.from('comprobantes').select('*').order('fecha_subida', { ascending: false });
-  if (req.session.usuario.rol !== 'oficina') {
-    query = query.eq('residente_id', req.session.usuario.id);
+  if (req.usuario.rol !== 'oficina') {
+    query = query.eq('residente_id', req.usuario.id);
   }
   const { data } = await query;
   res.json(data || []);
 });
-
-// ---------- Pagos: Aprobar/Rechazar (Oficina) ----------
 app.put('/api/pagos/:id/estado', autenticado, rol('oficina'), uploadFactura.single('factura'), async (req, res) => {
   const { id } = req.params;
   const { estado, observacion } = req.body;
   if (!estado || !['aprobado', 'rechazado'].includes(estado)) {
-    return res.status(400).json({ error: 'Estado inválido' });
+    return res.status(400).json({ error: 'Estado invalido' });
   }
 
   const { data: comprobante, error } = await supabase
@@ -483,17 +469,22 @@ app.put('/api/pagos/:id/estado', autenticado, rol('oficina'), uploadFactura.sing
   if (error || !comprobante) return res.status(404).json({ error: 'No encontrado' });
 
   const updateData = {
-    estado,
+    estado: estado,
     observacion: observacion || '',
-    revisado_por: req.session.usuario.nombre,
+    revisado_por: req.usuario.nombre,
     fecha_revision: new Date().toISOString()
   };
 
-  // Si se subió una factura, guardar sus datos
+  let facturaInfo = null;
   if (req.file) {
-    updateData.factura_oficina = req.file.filename;
-    updateData.nombre_factura = req.file.originalname;
-    updateData.ruta_factura = `/uploads/${req.file.filename}`;
+    try {
+      facturaInfo = await uploadToSupabaseStorage(req.file.buffer, req.file.originalname, 'factura_');
+      updateData.factura_oficina = facturaInfo.fileName;
+      updateData.nombre_factura = facturaInfo.nombreOriginal;
+      updateData.ruta_factura = facturaInfo.ruta;
+    } catch (err) {
+      return res.status(500).json({ error: 'Error al subir factura: ' + err.message });
+    }
   }
 
   await supabase
@@ -501,7 +492,6 @@ app.put('/api/pagos/:id/estado', autenticado, rol('oficina'), uploadFactura.sing
     .update(updateData)
     .eq('id', id);
 
-  // Email al residente con recibo y factura
   const { data: residente } = await supabase
     .from('usuarios')
     .select('email')
@@ -509,38 +499,26 @@ app.put('/api/pagos/:id/estado', autenticado, rol('oficina'), uploadFactura.sing
     .single();
 
   if (residente && residente.email) {
-    const attachments = [];
-    if (comprobante.archivo) {
-      attachments.push({ filename: comprobante.nombre_original, path: path.join(UPLOADS_DIR, comprobante.archivo) });
-    }
-    if (req.file) {
-      attachments.push({ filename: req.file.originalname, path: req.file.path });
-    }
-
     await enviarEmail({
       to: residente.email,
-      subject: `Comprobante ${estado === 'aprobado' ? 'Aprobado' : 'Rechazado'} - ${comprobante.mes}/${comprobante.ano}`,
-      html: `
-        <h2>Estado de tu pago</h2>
-        <p>Estado: <strong>${estado}</strong></p>
-        <p>Observación: ${observacion || '-'}</p>
-        ${req.file ? '<p>Adjunto encontrarás la factura emitida por la oficina.</p>' : ''}
-      `,
-      attachments
+      subject: 'Comprobante ' + (estado === 'aprobado' ? 'Aprobado' : 'Rechazado') + ' - ' + comprobante.mes + '/' + comprobante.ano,
+      html: '<h2>Estado de tu pago</h2>' +
+        '<p>Estado: <strong>' + estado + '</strong></p>' +
+        '<p>Observación: ' + (observacion || '-') + '</p>' +
+        (facturaInfo ? '<p>Factura emitida: <a href="' + facturaInfo.ruta + '">' + facturaInfo.nombreOriginal + '</a></p>' : '') +
+        '<p>Comprobante original: <a href="' + comprobante.ruta + '">' + comprobante.nombre_original + '</a></p>'
     }).catch((err) => console.error('Error enviando email al residente:', err.message));
   }
 
   res.json({ ok: true });
 });
-
-// ---------- Residente: obtener QR de visita existente (recordatorio) ----------
 app.get('/api/visitas/:id/qr', autenticado, rol('residente'), async (req, res) => {
   const { id } = req.params;
   const { data: visita, error } = await supabase
     .from('visitas')
     .select('*')
     .eq('id', id)
-    .eq('residente_id', req.session.usuario.id)
+    .eq('residente_id', req.usuario.id)
     .single();
 
   if (error || !visita) return res.status(404).json({ error: 'Visita no encontrada' });
@@ -549,11 +527,10 @@ app.get('/api/visitas/:id/qr', autenticado, rol('residente'), async (req, res) =
   res.json({ ok: true, qrDataUrl, visita });
 });
 
-// ---------- Visitas Recurrentes ----------
 app.get('/api/visitas-recurrentes', autenticado, async (req, res) => {
   let query = supabase.from('visitas_recurrentes').select('*').order('fecha_creacion', { ascending: false });
-  if (req.session.usuario.rol === 'residente') {
-    query = query.eq('residente_id', req.session.usuario.id);
+  if (req.usuario.rol === 'residente') {
+    query = query.eq('residente_id', req.usuario.id);
   }
   const { data, error } = await query;
   if (error) return res.status(500).json({ error: error.message });
@@ -568,11 +545,11 @@ app.post('/api/visitas-recurrentes', autenticado, rol('residente'), async (req, 
   const { data, error } = await supabase
     .from('visitas_recurrentes')
     .insert([{
-      residente_id: req.session.usuario.id,
+      residente_id: req.usuario.id,
       nombre_persona: nombrePersona,
       tipo: tipo || 'empleado',
-      token,
-      dias_validos: diasValidos || ['lunes','martes','miercoles','jueves','viernes','sabado','domingo'],
+      token: token,
+      dias_validos: diasValidos || ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'],
       hora_inicio: horaInicio || '06:00',
       hora_fin: horaFin || '22:00',
       fecha_expiracion: fechaExpiracion || null,
@@ -599,19 +576,18 @@ app.put('/api/visitas-recurrentes/:id/estado', autenticado, async (req, res) => 
 
   if (error || !v) return res.status(404).json({ error: 'No encontrado' });
 
-  if (req.session.usuario.rol !== 'oficina' && req.session.usuario.rol !== 'seguridad' && v.residente_id !== req.session.usuario.id) {
+  if (req.usuario.rol !== 'oficina' && req.usuario.rol !== 'seguridad' && v.residente_id !== req.usuario.id) {
     return res.status(403).json({ error: 'No autorizado' });
   }
 
   await supabase
     .from('visitas_recurrentes')
-    .update({ activo })
+    .update({ activo: activo })
     .eq('id', id);
 
   res.json({ ok: true });
 });
 
-// ---------- Seguridad: validar QR recurrente ----------
 app.get('/api/validar-recurrente/:token', autenticado, rol('seguridad'), async (req, res) => {
   const { data: v, error } = await supabase
     .from('visitas_recurrentes')
@@ -619,18 +595,16 @@ app.get('/api/validar-recurrente/:token', autenticado, rol('seguridad'), async (
     .eq('token', req.params.token)
     .single();
 
-  if (error || !v) return res.json({ valido: false, motivo: 'QR recurrente no válido' });
+  if (error || !v) return res.json({ valido: false, motivo: 'QR recurrente no valido' });
   if (!v.activo) return res.json({ valido: false, motivo: 'Visita recurrente desactivada' });
 
-  // Validar fecha de expiración
   if (v.fecha_expiracion) {
     const ahoraUtc = new Date();
     if (ahoraUtc > new Date(v.fecha_expiracion)) {
-      return res.json({ valido: false, motivo: 'El código recurrente ha expirado' });
+      return res.json({ valido: false, motivo: 'El codigo recurrente ha expirado' });
     }
   }
 
-  // Zona horaria: República Dominicana (UTC-4, sin horario de verano)
   const ahoraRD = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Santo_Domingo' }));
   const dia = ahoraRD.toLocaleDateString('es-ES', { weekday: 'long' }).toLowerCase();
   const hora = ahoraRD.toTimeString().slice(0, 5);
@@ -646,7 +620,7 @@ app.get('/api/validar-recurrente/:token', autenticado, rol('seguridad'), async (
     visita_id: null,
     tipo: 'permitido',
     observacion: 'Acceso recurrente autorizado',
-    usuario: req.session.usuario.nombre
+    usuario: req.usuario.nombre
   }]);
 
   res.json({
@@ -658,16 +632,14 @@ app.get('/api/validar-recurrente/:token', autenticado, rol('seguridad'), async (
   });
 });
 
-// ---------- Health check ----------
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// ---------- Manejador de errores ----------
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ error: 'El archivo excede el tamaño máximo permitido (10 MB)' });
+      return res.status(400).json({ error: 'El archivo excede el tamaño máximo permitido (5 MB)' });
     }
     return res.status(400).json({ error: err.message });
   }
@@ -675,19 +647,20 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: err.message || 'Error interno' });
 });
 
-// ---------- Iniciar ----------
-app.listen(PORT, async () => {
-  console.log(`Servidor: http://localhost:${PORT}`);
-  console.log('Usuarios: seguridad@residencial.com / juan@email.com / oficina@residencial.com (clave: 1234)');
+if (require.main === module) {
+  app.listen(PORT, async () => {
+    console.log('Servidor: http://localhost:' + PORT);
+    console.log('Usuarios: seguridad@residencial.com / juan@email.com / oficina@residencial.com (clave: 1234)');
 
-  // Intentar crear tabla de visitas recurrentes si no existe
-  try {
-    const { error } = await supabase.from('visitas_recurrentes').select('*').limit(0);
-    if (error && error.code === '42P01') {
-      console.log('⚠�  Tabla visitas_recurrentes no existe. Ejecuta el schema.sql en Supabase.');
+    try {
+      const { error } = await supabase.from('visitas_recurrentes').select('*').limit(0);
+      if (error && error.code === '42P01') {
+        console.log('Tabla visitas_recurrentes no existe. Ejecuta el schema.sql en Supabase.');
+      }
+    } catch (e) {
+      console.log('Verifica que la tabla visitas_recurrentes exista en Supabase.');
     }
-  } catch (e) {
-    console.log('⚠️  Verifica que la tabla visitas_recurrentes exista en Supabase.');
-  }
-});
+  });
+}
 
+module.exports = app;
