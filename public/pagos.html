@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pagos — Mantenimiento</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Residencial">
+  <link rel="apple-touch-icon" href="icon.svg">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="navbar-brand">🏠 Residencial</div>
+      <div class="navbar-user" id="user"></div>
+    </div>
+    <div class="navbar-actions">
+      <button class="btn btn-outline" id="salir">Cerrar sesión</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <h1>Pagos de Mantenimiento</h1>
+      <p>Envía el comprobante de tu pago y haz seguimiento del estado.</p>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="subir">💳 Subir Comprobante</button>
+      <button class="tab-btn" data-tab="mis-comprobantes">📄 Mis Comprobantes</button>
+    </div>
+
+    <!-- Tab: Subir -->
+    <div id="tab-subir" class="tab-content active">
+      <div class="card">
+        <div class="card-header">
+          <h3>💳 Subir comprobante</h3>
+        </div>
+        <div class="card-body">
+          <form id="fPago">
+            <div class="input-group">
+              <label>Mes</label>
+              <select id="mesPago" required>
+                <option value="">Selecciona mes</option>
+                <option value="1">Enero</option>
+                <option value="2">Febrero</option>
+                <option value="3">Marzo</option>
+                <option value="4">Abril</option>
+                <option value="5">Mayo</option>
+                <option value="6">Junio</option>
+                <option value="7">Julio</option>
+                <option value="8">Agosto</option>
+                <option value="9">Septiembre</option>
+                <option value="10">Octubre</option>
+                <option value="11">Noviembre</option>
+                <option value="12">Diciembre</option>
+              </select>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3);">
+              <div class="input-group">
+                <label>Año</label>
+                <input type="number" id="anoPago" min="2020" max="2100" required>
+              </div>
+              <div class="input-group">
+                <label>Monto</label>
+                <input type="number" id="montoPago" step="0.01" min="0" placeholder="Ej. 150.00" required>
+              </div>
+            </div>
+            <div class="input-group">
+              <label>Concepto (opcional)</label>
+              <input type="text" id="conceptoPago" placeholder="Ej. Mantenimiento mensual">
+            </div>
+            <div class="input-group">
+              <label>Archivo (imagen o PDF)</label>
+              <input type="file" id="archivoPago" accept=".jpg,.jpeg,.png,.bmp,.pdf" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="btnSubirPago">Subir comprobante</button>
+          </form>
+          <div id="msg" class="alert alert-error oculto"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Mis Comprobantes -->
+    <div id="tab-mis-comprobantes" class="tab-content oculto">
+      <div class="card">
+        <div class="card-header">
+          <h3>📄 Mis comprobantes</h3>
+        </div>
+        <div class="card-body">
+          <div id="lista"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="sw-register.js"></script>
+  <script src="pagos.js"></script>
+</body>
+</html>

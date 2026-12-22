@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Garita — Seguridad</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Residencial">
+  <link rel="apple-touch-icon" href="icon.svg">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="navbar-brand">🚪 Garita de Seguridad</div>
+      <div class="navbar-user" id="user"></div>
+    </div>
+    <div class="navbar-actions">
+      <button class="btn btn-outline" id="salir">Cerrar sesión</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <h1>Control de Acceso — Garita</h1>
+      <p>Escanea los códigos QR para validar el ingreso de visitas.</p>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="escaneo">📷 Escanear QR</button>
+      <button class="tab-btn" data-tab="notificar">⚠️ Visita sin aviso</button>
+    </div>
+
+    <!-- Tab: Escaneo -->
+    <div id="tab-escaneo" class="tab-content active">
+      <div class="card">
+        <div class="card-header">
+          <h3>📷 Escanear código QR</h3>
+        </div>
+        <div class="card-body">
+          <div id="lector" class="scanner-box">
+            Cámara lista. Muestra el código QR al visitante.
+          </div>
+          <div id="estado" class="scanner-status ready">Listo para escanear...</div>
+          <div class="acciones" style="display: flex; gap: var(--space-3); justify-content: center;">
+            <button class="btn btn-outline" id="btnValidarManual">Validar token manualmente</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>📋 Resultado del escaneo</h3>
+        </div>
+        <div class="card-body">
+          <div id="resultado" class="empty-state">
+            <p>Escanea un código QR para validar el acceso.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Notificar -->
+    <div id="tab-notificar" class="tab-content oculto">
+      <div class="card">
+        <div class="card-header">
+          <h3>⚠️ Visita sin aviso</h3>
+        </div>
+        <div class="card-body">
+          <p class="input-hint">Usa esto cuando llegue una visita que no fue anunciada con QR.</p>
+          <form id="fNotif">
+            <div class="input-group">
+              <label>Apartamento</label>
+              <input type="text" id="apt" placeholder="Ej. A-101" required>
+            </div>
+            <div class="input-group">
+              <label>Nombre del visitante</label>
+              <input type="text" id="nombreV" placeholder="Ej. Pedro López" required>
+            </div>
+            <div class="input-group">
+              <label>Mensaje para el propietario</label>
+              <textarea id="mensaje" rows="3" placeholder="Ej. Llegó un repartidor con un paquete para usted. ¿Autoriza el ingreso?"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="btnEnviarAviso">Enviar aviso al propietario</button>
+          </form>
+          <div id="msgNotif" class="alert alert-error oculto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="sw-register.js"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="seguridad.js"></script>
+</body>
+</html>

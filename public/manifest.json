@@ -1,0 +1,21 @@
+{
+  "name": "Residencial — Control de Acceso",
+  "short_name": "Residencial",
+  "description": "Control de acceso residencial con QR y pagos de mantenimiento",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#2563eb",
+  "background_color": "#f8fafc",
+  "lang": "es",
+  "dir": "ltr",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "screenshots": []
+}

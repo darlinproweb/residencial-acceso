@@ -1,0 +1,190 @@
+const API = '/api';
+const userEl = document.getElementById('user');
+const estado = document.getElementById('estado');
+const resultado = document.getElementById('resultado');
+const fNotif = document.getElementById('fNotif');
+const msgNotif = document.getElementById('msgNotif');
+const btnEnviarAviso = document.getElementById('btnEnviarAviso');
+const btnSalir = document.getElementById('salir');
+const btnValidarManual = document.getElementById('btnValidarManual');
+
+// Tabs
+const tabBtns = document.querySelectorAll('.tab-btn');
+const tabContents = document.querySelectorAll('.tab-content');
+
+let scanner = null;
+let scannerActive = true;
+
+async function cargar() {
+  const r = await fetch(`${API}/usuario`);
+  if (!r.ok) { window.location.href = '/'; return; }
+  const { usuario } = await r.json();
+  userEl.textContent = `${usuario.nombre} - Garita`;
+
+  tabBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-tab');
+
+      tabBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      tabContents.forEach(c => c.classList.remove('active', 'oculto'));
+      document.getElementById(`tab-${target}`).classList.add('active');
+
+      if (target !== 'escaneo') {
+        scannerPause();
+      } else {
+        scannerResume();
+      }
+    });
+  });
+
+  iniciarEscaneo();
+}
+
+btnSalir.addEventListener('click', async () => {
+  setBtnLoading(btnSalir, true);
+  await fetch(`${API}/logout`, { method: 'POST' });
+  setBtnLoading(btnSalir, false);
+  window.location.href = '/';
+});
+
+function setBtnLoading(btn, isLoading) {
+  if (isLoading) {
+    btn.classList.add('btn-loading');
+    btn.disabled = true;
+  } else {
+    btn.classList.remove('btn-loading');
+    btn.disabled = false;
+  }
+}
+
+function setEstado(tipo, mensaje) {
+  estado.textContent = mensaje;
+  estado.className = 'scanner-status';
+  if (tipo === 'ready') estado.classList.add('ready');
+  if (tipo === 'success') estado.classList.add('success');
+  if (tipo === 'error') estado.classList.add('error');
+}
+
+function iniciarEscaneo() {
+  if (!window.Html5Qrcode) {
+    setEstado('error', 'Escáner no disponible en este navegador');
+    return;
+  }
+  scanner = new Html5Qrcode('lector');
+  scanner.start(
+    { facingMode: 'environment' },
+    { fps: 10, qrbox: 250 },
+    (texto) => {
+      scannerPause();
+      validar(texto);
+    },
+    (err) => {}
+  ).catch(() => {
+    setEstado('error', 'No se pudo acceder a la cámara');
+  });
+}
+
+function scannerPause() {
+  scannerActive = false;
+  if (scanner) scanner.pause();
+}
+
+function scannerResume() {
+  if (!scannerActive) return;
+  if (scanner) {
+    scanner.resume().catch(() => {});
+  }
+}
+
+async function validar(token) {
+  setEstado('ready', 'Validando...');
+
+  try {
+    // Primero visita normal
+    let r = await fetch(`${API}/validar/${token}`);
+    let d = await r.json();
+
+    if (!d.valido) {
+      // Luego visita recurrente
+      r = await fetch(`${API}/validar-recurrente/${token}`);
+      d = await r.json();
+    }
+
+    if (d.valido) {
+      setEstado('success', '✅ Acceso permitido');
+      resultado.innerHTML = `
+        <div class="item-list">
+          <div class="info">
+            <strong>${escapeHtml(d.visita.nombreVisitante)}</strong>
+            <div class="meta">${escapeHtml(d.visita.tipo || 'Visita')} · ${d.visita.tipo ? 'Recurrente' : 'Visita única'}</div>
+          </div>
+          <span class="badge aprobado">PERMITIDO</span>
+        </div>`;
+    } else {
+      setEstado('error', '❌ Acceso denegado');
+      resultado.innerHTML = `
+        <div class="item-list">
+          <div class="info">
+            <strong>Acceso denegado</strong>
+            <div class="meta">${escapeHtml(d.motivo)}</div>
+          </div>
+        </div>`;
+    }
+  } catch (err) {
+    setEstado('error', 'Error de conexión');
+    resultado.innerHTML = `<div class="empty-state"><p>No se pudo conectar con el servidor.</p></div>`;
+  }
+
+  setTimeout(() => {
+    setEstado('ready', 'Listo para escanear...');
+    resultado.innerHTML = '<div class="empty-state"><p>Escanea un código QR para validar el acceso.</p></div>';
+    scannerResume();
+  }, 3000);
+}
+
+btnValidarManual.addEventListener('click', () => {
+  const token = prompt('Ingresa el token del código QR:');
+  if (token && token.trim()) validar(token.trim());
+});
+
+// Notificar visita sin aviso
+fNotif.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  msgNotif.classList.add('oculto');
+  setBtnLoading(btnEnviarAviso, true);
+
+  const r = await fetch(`${API}/notificar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      apartamento: fNotif.apt.value.trim(),
+      nombreVisitante: fNotif.nombreV.value.trim(),
+      mensaje: fNotif.mensaje.value.trim()
+    })
+  });
+
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    msgNotif.textContent = d.error || 'Error al enviar el aviso';
+    msgNotif.classList.remove('oculto');
+    setBtnLoading(btnEnviarAviso, false);
+    return;
+  }
+
+  msgNotif.textContent = 'Aviso enviado correctamente';
+  msgNotif.className = 'alert alert-success';
+  msgNotif.classList.remove('oculto');
+  fNotif.reset();
+  setBtnLoading(btnEnviarAviso, false);
+});
+
+function escapeHtml(texto) {
+  if (!texto) return '';
+  const div = document.createElement('div');
+  div.textContent = texto;
+  return div.innerHTML;
+}
+
+cargar();

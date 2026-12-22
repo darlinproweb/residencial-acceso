@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Residente — Mi Residencial</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Residencial">
+  <link rel="apple-touch-icon" href="icon.svg">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="navbar-brand">🏠 Residencial</div>
+      <div class="navbar-user" id="user"></div>
+    </div>
+    <div class="navbar-actions">
+      <a href="/pagos" class="btn btn-outline btn-sm">💳 Pagos</a>
+      <button class="btn btn-outline" id="salir">Cerrar sesión</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <h1>Panel del Residente</h1>
+      <p>Gestiona tus visitas, pagos y avisos desde aquí.</p>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="visitas">📋 Visitas</button>
+      <button class="tab-btn" data-tab="recurrentes">🔁 Visitas Recurrentes</button>
+      <button class="tab-btn" data-tab="avisos">📬 Avisos de la Garita</button>
+      <button class="tab-btn" data-tab="historial">📋 Historial</button>
+    </div>
+
+    <!-- Tab: Visitas -->
+    <div id="tab-visitas" class="tab-content active">
+      <div class="card">
+        <div class="card-header">
+          <h3>📋 Autorizar Visita</h3>
+        </div>
+        <div class="card-body">
+          <form id="fVisita">
+            <div class="input-group">
+              <label>Nombre del visitante</label>
+              <input type="text" id="nombre" placeholder="Ej. María García" required>
+            </div>
+            <div class="input-group">
+              <label>Apartamento (tu unidad)</label>
+              <input type="text" id="apartamento" readonly required>
+            </div>
+            <div class="input-group">
+              <label>Motivo (opcional)</label>
+              <input type="text" id="motivo" placeholder="Ej. Entrega, reparación, visita familiar">
+            </div>
+            <div class="input-group">
+              <label>Fecha válida (opcional)</label>
+              <input type="date" id="fecha">
+              <span class="input-hint">Si lo dejas vacío, el QR no expira.</span>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="btnCrearVisita">Generar QR de acceso</button>
+          </form>
+          <div id="msgVisita" class="alert alert-error oculto"></div>
+        </div>
+      </div>
+
+      <div class="card qr-card oculto" id="qrCard">
+        <div class="card-header">
+          <h3>📱 Código QR para la visita</h3>
+        </div>
+        <div class="card-body">
+          <div class="qr-container">
+            <img id="qrImg" src="" alt="Código QR de acceso">
+          </div>
+          <p id="qrInfo" style="margin-top: var(--space-3); font-size: 14px; color: var(--color-text-secondary);"></p>
+          <div class="flex gap-3 justify-center mb-4">
+            <button class="btn btn-secondary" id="descargar">⬇️ Descargar QR</button>
+            <button class="btn btn-outline" id="copiarToken">📋 Copiar token</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Visitas Recurrentes -->
+    <div id="tab-recurrentes" class="tab-content oculto">
+      <div class="card">
+        <div class="card-header">
+          <h3>🔁 Visitas Recurrentes</h3>
+        </div>
+        <div class="card-body">
+          <p class="input-hint">QR permanente para empleados, repartidores u otras visitas frecuentes.</p>
+          <form id="fRecurrente">
+            <div class="input-group">
+              <label>Nombre de la persona</label>
+              <input type="text" id="nombrePersona" placeholder="Ej. Carlos López" required>
+            </div>
+            <div class="input-group">
+              <label>Tipo de visita</label>
+              <select id="tipoPersona" required>
+                <option value="empleado">Empleado doméstico</option>
+                <option value="repartidor">Repartidor frecuente</option>
+                <option value="otro">Otro</option>
+              </select>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3);">
+              <div class="input-group">
+                <label>Hora de inicio</label>
+                <input type="time" id="horaInicio" value="06:00">
+              </div>
+              <div class="input-group">
+                <label>Hora de fin</label>
+                <input type="time" id="horaFin" value="22:00">
+              </div>
+            </div>
+            <div class="input-group">
+              <label>Fecha de expiración (opcional)</label>
+              <input type="datetime-local" id="fechaExpiracion">
+              <span class="input-hint">Dejar vacío para que no expire nunca.</span>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="btnCrearRecurrente">Generar QR Permanente</button>
+          </form>
+          <div id="msgRecurrente" class="alert alert-error oculto"></div>
+          <div id="listaRecurrentes"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Avisos -->
+    <div id="tab-avisos" class="tab-content oculto">
+      <div class="card">
+        <div class="card-header">
+          <h3>📬 Avisos de la garita</h3>
+        </div>
+        <div class="card-body">
+          <div id="notif"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Historial -->
+    <div id="tab-historial" class="tab-content oculto">
+      <div class="card">
+        <div class="card-header">
+          <h3>📋 Historial de Visitas Recibidas</h3>
+        </div>
+        <div class="card-body">
+          <div id="listaVisitasHistorial"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="sw-register.js"></script>
+  <script src="residente.js"></script>
+</body>
+</html>

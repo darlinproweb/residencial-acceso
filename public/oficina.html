@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Oficina — Administración</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Residencial">
+  <link rel="apple-touch-icon" href="icon.svg">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="navbar-brand">🏢 Oficina del Residencial</div>
+      <div class="navbar-user" id="user"></div>
+    </div>
+    <div class="navbar-actions">
+      <button class="btn btn-outline" id="salir">Cerrar sesión</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <h1>Panel de Oficina</h1>
+      <p>Gestiona pagos de mantenimiento y revisa los accesos.</p>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="comprobantes">📄 Comprobantes</button>
+      <button class="tab-btn" data-tab="usuarios">👥 Usuarios</button>
+    </div>
+
+    <div id="tab-comprobantes" class="tab-content active">
+      <div class="card">
+        <div class="card-header">
+          <h3>📄 Comprobantes de Pago</h3>
+        </div>
+        <div class="card-body">
+          <div id="lista"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-usuarios" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <h3>👥 Crear Usuario Residente</h3>
+        </div>
+        <div class="card-body">
+          <form id="fUsuario">
+            <div class="input-group">
+              <label>Nombre completo</label>
+              <input type="text" id="nombre" placeholder="Ej. Carlos López" required>
+            </div>
+            <div class="input-group">
+              <label>Correo electrónico</label>
+              <input type="email" id="email" placeholder="Ej. carlos@email.com" required>
+            </div>
+            <div class="input-group">
+              <label>Contraseña</label>
+              <input type="password" id="password" placeholder="••••••••" required>
+            </div>
+            <div class="input-group">
+              <label>Apartamento</label>
+              <input type="text" id="apartamento" placeholder="Ej. A-205" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="btnCrearUsuario">Crear usuario</button>
+          </form>
+          <div id="msgUsuario" class="alert alert-error oculto"></div>
+          <div id="msgUsuarioExito" class="alert alert-success oculto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="sw-register.js"></script>
+  <script src="oficina.js"></script>
+</body>
+</html>
