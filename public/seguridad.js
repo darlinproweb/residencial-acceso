@@ -106,6 +106,7 @@ function apagarCamara() {
   resultado.innerHTML = '<div class="empty-state"><p>Escanea un código QR para validar el acceso.</p></div>';
   scannerActive = false;
   if (scanner) {
+    try { scanner.pause().catch(() => {}); } catch (_) {}
     scanner.stop().catch(() => {});
     scanner = null;
   }
