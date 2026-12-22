@@ -177,7 +177,14 @@ async function validar(token) {
           </div>
           <span class="badge aprobado">PERMITIDO</span>
         </div>`;
-      // Mostrar alerta con nombre y apartamento/casa, y esperar a que el
+      // Alerta nativa del navegador con nombre y apartamento/casa al escanear
+      alert(
+        '✅ Acceso permitido\n' +
+        'Visitante: ' + escapeHtml(d.visita.nombreVisitante) + '\n' +
+        'Apartamento/Casa: ' + escapeHtml(d.visita.apartamento)
+      );
+
+      // Mostrar alerta modal con nombre y apartamento/casa, y esperar a que el
       // seguridad acepte antes de reanudar el escaneo (sin recargar la página).
       abrirAlertaAcceso(d.visita.nombreVisitante, d.visita.apartamento);
       return;
