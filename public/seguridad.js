@@ -7,6 +7,7 @@ const msgNotif = document.getElementById('msgNotif');
 const btnEnviarAviso = document.getElementById('btnEnviarAviso');
 const btnSalir = document.getElementById('salir');
 const btnValidarManual = document.getElementById('btnValidarManual');
+const btnToggleCamara = document.getElementById('btnToggleCamara');
 
 function getToken() {
   return localStorage.getItem('token');
@@ -24,6 +25,7 @@ const tabContents = document.querySelectorAll('.tab-content');
 
 let scanner = null;
 let scannerActive = true;
+let camaraEncendida = false;
 
 async function cargar() {
   const r = await fetch(`${API}/usuario`, { headers: authHeaders() });
@@ -42,14 +44,10 @@ async function cargar() {
       document.getElementById(`tab-${target}`).classList.add('active');
 
       if (target !== 'escaneo') {
-        scannerPause();
-      } else {
-        scannerResume();
+        if (camaraEncendida) apagarCamara();
       }
     });
   });
-
-  iniciarEscaneo();
 }
 
 btnSalir.addEventListener('click', async () => {
@@ -82,6 +80,9 @@ function iniciarEscaneo() {
     setEstado('error', 'Escáner no disponible en este navegador');
     return;
   }
+  camaraEncendida = true;
+  btnToggleCamara.textContent = '📷 Apagar cámara';
+  setEstado('ready', 'Listo para escanear...');
   scanner = new Html5Qrcode('lector');
   scanner.start(
     { facingMode: 'environment' },
@@ -92,9 +93,31 @@ function iniciarEscaneo() {
     },
     (err) => {}
   ).catch(() => {
+    camaraEncendida = false;
+    btnToggleCamara.textContent = '📷 Encender cámara';
     setEstado('error', 'No se pudo acceder a la cámara');
   });
 }
+
+function apagarCamara() {
+  camaraEncendida = false;
+  btnToggleCamara.textContent = '📷 Encender cámara';
+  setEstado('ready', 'Cámara apagada');
+  resultado.innerHTML = '<div class="empty-state"><p>Escanea un código QR para validar el acceso.</p></div>';
+  scannerActive = false;
+  if (scanner) {
+    scanner.stop().catch(() => {});
+    scanner = null;
+  }
+}
+
+btnToggleCamara.addEventListener('click', () => {
+  if (camaraEncendida) {
+    apagarCamara();
+  } else {
+    iniciarEscaneo();
+  }
+});
 
 function scannerPause() {
   scannerActive = false;
@@ -102,10 +125,31 @@ function scannerPause() {
 }
 
 function scannerResume() {
-  if (!scannerActive) return;
-  if (scanner) {
-    scanner.resume().catch(() => {});
-  }
+  if (!scanner) return;
+  scannerActive = true;
+  scanner.resume().catch(() => {});
+}
+
+const modalAcceso = document.getElementById('modalAcceso');
+const modalAccesoNombre = document.getElementById('modalAccesoNombre');
+const modalAccesoApartamento = document.getElementById('modalAccesoApartamento');
+const btnModalAccesoAceptar = document.getElementById('modalAccesoAceptar');
+
+function abrirAlertaAcceso(nombre, apartamento) {
+  modalAccesoNombre.textContent = escapeHtml(nombre) || '—';
+  modalAccesoApartamento.textContent = escapeHtml(apartamento) || '—';
+  modalAcceso.classList.remove('oculto');
+}
+
+function cerrarAlertaAcceso() {
+  modalAcceso.classList.add('oculto');
+  setEstado('ready', 'Listo para escanear...');
+  resultado.innerHTML = '<div class="empty-state"><p>Escanea un código QR para validar el acceso.</p></div>';
+  scannerResume();
+}
+
+if (btnModalAccesoAceptar) {
+  btnModalAccesoAceptar.addEventListener('click', cerrarAlertaAcceso);
 }
 
 async function validar(token) {
@@ -132,6 +176,10 @@ async function validar(token) {
           </div>
           <span class="badge aprobado">PERMITIDO</span>
         </div>`;
+      // Mostrar alerta con nombre y apartamento/casa, y esperar a que el
+      // seguridad acepte antes de reanudar el escaneo (sin recargar la página).
+      abrirAlertaAcceso(d.visita.nombreVisitante, d.visita.apartamento);
+      return;
     } else {
       setEstado('error', '❌ Acceso denegado');
       resultado.innerHTML = `
@@ -155,6 +203,7 @@ async function validar(token) {
 }
 
 btnValidarManual.addEventListener('click', () => {
+  scannerPause();
   const token = prompt('Ingresa el token del código QR:');
   if (token && token.trim()) validar(token.trim());
 });

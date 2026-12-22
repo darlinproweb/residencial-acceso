@@ -43,10 +43,11 @@
         </div>
         <div class="card-body">
           <div id="lector" class="scanner-box">
-            Cámara lista. Muestra el código QR al visitante.
+            Cámara apagada. Pulsa "Encender cámara" para escanear.
           </div>
-          <div id="estado" class="scanner-status ready">Listo para escanear...</div>
+          <div id="estado" class="scanner-status ready">Cámara apagada</div>
           <div class="acciones" style="display: flex; gap: var(--space-3); justify-content: center;">
+            <button class="btn btn-outline" id="btnToggleCamara">📷 Encender cámara</button>
             <button class="btn btn-outline" id="btnValidarManual">Validar token manualmente</button>
           </div>
         </div>
@@ -60,6 +61,17 @@
           <div id="resultado" class="empty-state">
             <p>Escanea un código QR para validar el acceso.</p>
           </div>
+        </div>
+      </div>
+
+      <!-- Modal: acceso permitido -->
+      <div id="modalAcceso" class="oculto" role="dialog" aria-modal="true">
+        <div class="modal-backdrop" id="modalAccesoFondo"></div>
+        <div class="modal-panel">
+          <h3 style="margin-top: 0;">✅ Acceso permitido</h3>
+          <p><strong>Visitante:</strong> <span id="modalAccesoNombre"></span></p>
+          <p><strong>Apartamento / Casa:</strong> <span id="modalAccesoApartamento"></span></p>
+          <button class="btn btn-primary btn-block" id="modalAccesoAceptar">Aceptar y seguir escaneando</button>
         </div>
       </div>
     </div>
