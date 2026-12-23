@@ -632,6 +632,20 @@ app.get('/api/validar-recurrente/:token', autenticado, rol('seguridad'), async (
   });
 });
 
+// ---------- Seguridad: Visitas esperadas hoy ----------
+app.get('/api/visitas-hoy', autenticado, rol('seguridad'), async (req, res) => {
+  const hoy = new Date().toISOString().split('T')[0];
+  const { data, error } = await supabase
+    .from('visitas')
+    .select('*')
+    .or(`fecha_valida.eq.${hoy},fecha_creacion.gte.${hoy}T00:00:00.000Z`)
+    .eq('usado', false)
+    .order('fecha_creacion', { ascending: false });
+
+  if (error) return res.status(500).json({ error: error.message });
+  res.json(data || []);
+});
+
 // ---------- Seguridad: Historial de accesos ----------
 app.get('/api/historial', autenticado, rol('seguridad'), async (req, res) => {
   const { data, error } = await supabase

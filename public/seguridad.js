@@ -10,6 +10,8 @@ const btnValidarManual = document.getElementById('btnValidarManual');
 const btnToggleCamara = document.getElementById('btnToggleCamara');
 const btnRefrescarHistorial = document.getElementById('btnRefrescarHistorial');
 const historialLista = document.getElementById('historialLista');
+const btnRefrescarVisitasHoy = document.getElementById('btnRefrescarVisitasHoy');
+const visitasHoyLista = document.getElementById('visitasHoyLista');
 
 function getToken() {
   return localStorage.getItem('token');
@@ -51,6 +53,10 @@ async function cargar() {
 
       if (target === 'historial') {
         cargarHistorial();
+      }
+
+      if (target === 'visitas-hoy') {
+        cargarVisitasHoy();
       }
     });
   });
@@ -127,6 +133,7 @@ btnToggleCamara.addEventListener('click', () => {
 });
 
 btnRefrescarHistorial.addEventListener('click', cargarHistorial);
+btnRefrescarVisitasHoy.addEventListener('click', cargarVisitasHoy);
 
 function scannerPause() {
   scannerActive = false;
@@ -302,6 +309,45 @@ async function cargarHistorial() {
     }).join('');
   } catch (err) {
     historialLista.innerHTML = '<div class="empty-state"><p>Error al cargar el historial.</p></div>';
+  }
+}
+
+async function cargarVisitasHoy() {
+  if (!visitasHoyLista) return;
+  visitasHoyLista.innerHTML = '<div class="empty-state"><p>Cargando visitas esperadas...</p></div>';
+
+  try {
+    const r = await fetch(`${API}/visitas-hoy`, { headers: authHeaders() });
+    const lista = await r.json();
+
+    if (!lista || lista.length === 0) {
+      visitasHoyLista.innerHTML = '<div class="empty-state"><p>No hay visitas esperadas para hoy.</p></div>';
+      return;
+    }
+
+    visitasHoyLista.innerHTML = lista.map(item => {
+      const fechaValida = item.fecha_valida ? new Date(item.fecha_valida).toLocaleDateString('es-ES', {
+        day: '2-digit', month: '2-digit', year: 'numeric'
+      }) : 'Hoy';
+      const horaCreacion = item.fecha_creacion
+        ? new Date(item.fecha_creacion).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+        : '—';
+
+      return `
+        <div class="item-list historial-item visitas-hoy-item">
+          <div class="info">
+            <strong>${escapeHtml(item.nombre_visitante)}</strong>
+            <div class="meta">${escapeHtml(item.apartamento)} · ${escapeHtml(fechaValida)} · ${escapeHtml(horaCreacion)}</div>
+            ${item.motivo ? `<div class="meta" style="margin-top: var(--space-1);">${escapeHtml(item.motivo)}</div>` : ''}
+          </div>
+          <div style="text-align: right;">
+            <span class="badge pendiente">Pendiente</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    visitasHoyLista.innerHTML = '<div class="empty-state"><p>Error al cargar visitas de hoy.</p></div>';
   }
 }
 

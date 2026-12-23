@@ -34,6 +34,7 @@
       <button class="tab-btn active" data-tab="escaneo">📷 Escanear QR</button>
       <button class="tab-btn" data-tab="notificar">⚠️ Visita sin aviso</button>
       <button class="tab-btn" data-tab="historial">📜 Historial</button>
+      <button class="tab-btn" data-tab="visitas-hoy">📅 Visitas Hoy</button>
     </div>
 
     <!-- Tab: Escaneo -->
@@ -92,6 +93,21 @@
       </div>
     </div>
 
+    <!-- Tab: Visitas Hoy -->
+    <div id="tab-visitas-hoy" class="tab-content oculto">
+      <div class="card">
+        <div class="card-header">
+          <h3>📅 Visitas esperadas hoy</h3>
+          <button class="btn btn-secondary btn-sm" id="btnRefrescarVisitasHoy">Refrescar</button>
+        </div>
+        <div class="card-body">
+          <div id="visitasHoyLista" class="empty-state">
+            <p>Cargando visitas esperadas...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Tab: Notificar -->
     <div id="tab-notificar" class="tab-content oculto">
       <div class="card">
@@ -123,6 +139,6 @@
 
   <script src="sw-register.js"></script>
   <script src="https://unpkg.com/html5-qrcode"></script>
-  <script src="seguridad.js?v=4"></script>
+  <script src="seguridad.js?v=5"></script>
 </body>
 </html>
