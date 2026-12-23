@@ -76,6 +76,20 @@
           <button class="btn btn-primary btn-block" id="modalAccesoAceptar">Aceptar y seguir escaneando</button>
         </div>
       </div>
+
+      <!-- Modal: Registrar salida -->
+      <div id="modalSalida" class="oculto" role="dialog" aria-modal="true">
+        <div class="modal-backdrop" id="modalSalidaFondo"></div>
+        <div class="modal-panel">
+          <h3 style="margin-top: 0;">🚪 Registrar salida</h3>
+          <p><strong>Visitante:</strong> <span id="modalSalidaNombre"></span></p>
+          <p><strong>Apartamento / Casa:</strong> <span id="modalSalidaApartamento"></span></p>
+          <div class="acciones" style="display: flex; gap: var(--space-3); justify-content: center; margin-top: var(--space-4);">
+            <button class="btn btn-outline btn-block" id="btnSalidaCancelar">Cancelar</button>
+            <button class="btn btn-danger btn-block" id="btnSalidaConfirmar">Registrar salida</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Tab: Historial -->
@@ -139,6 +153,6 @@
 
   <script src="sw-register.js"></script>
   <script src="https://unpkg.com/html5-qrcode"></script>
-  <script src="seguridad.js?v=6"></script>
+  <script src="seguridad.js?v=7"></script>
 </body>
 </html>

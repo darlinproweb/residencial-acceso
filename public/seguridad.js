@@ -13,6 +13,14 @@ const historialLista = document.getElementById('historialLista');
 const btnRefrescarVisitasHoy = document.getElementById('btnRefrescarVisitasHoy');
 const visitasHoyLista = document.getElementById('visitasHoyLista');
 
+const modalSalida = document.getElementById('modalSalida');
+const modalSalidaNombre = document.getElementById('modalSalidaNombre');
+const modalSalidaApartamento = document.getElementById('modalSalidaApartamento');
+const btnSalidaConfirmar = document.getElementById('btnSalidaConfirmar');
+const btnSalidaCancelar = document.getElementById('btnSalidaCancelar');
+
+let tokenSalidaPendiente = null;
+
 function getToken() {
   return localStorage.getItem('token');
 }
@@ -196,6 +204,48 @@ if (btnModalAccesoAceptar) {
   btnModalAccesoAceptar.addEventListener('click', cerrarAlertaAcceso);
 }
 
+function abrirModalSalida(nombre, apartamento, token) {
+  modalSalidaNombre.textContent = escapeHtml(nombre) || '—';
+  modalSalidaApartamento.textContent = escapeHtml(apartamento) || '—';
+  tokenSalidaPendiente = token;
+  modalSalida.classList.remove('oculto');
+}
+
+function cerrarModalSalida() {
+  modalSalida.classList.add('oculto');
+  tokenSalidaPendiente = null;
+  setEstado('ready', 'Listo para escanear...');
+  scannerResume();
+}
+
+if (btnSalidaConfirmar) {
+  btnSalidaConfirmar.addEventListener('click', async () => {
+    if (!tokenSalidaPendiente) return;
+    btnSalidaConfirmar.disabled = true;
+    try {
+      const r = await fetch(`${API}/salida/${tokenSalidaPendiente}`, {
+        method: 'POST',
+        headers: authHeaders()
+      });
+      const d = await r.json();
+      if (d.ok) {
+        cerrarModalSalida();
+        setEstado('success', '✅ Salida registrada');
+      } else {
+        setEstado('error', '❌ ' + (d.error || 'Error al registrar salida'));
+      }
+    } catch (err) {
+      setEstado('error', 'Error de conexión');
+    } finally {
+      btnSalidaConfirmar.disabled = false;
+    }
+  });
+}
+
+if (btnSalidaCancelar) {
+  btnSalidaCancelar.addEventListener('click', cerrarModalSalida);
+}
+
 async function validar(token) {
   setEstado('ready', 'Validando...');
 
@@ -239,22 +289,53 @@ async function validar(token) {
       // seguridad acepte antes de reanudar el escaneo (sin recargar la página).
       abrirAlertaAcceso(d.visita.nombreVisitante, d.visita.apartamento);
       return;
-    } else {
-      setEstado('error', '❌ Acceso denegado');
+    }
+
+    // Si el QR ya fue usado, ofrecer registrar salida en lugar de denegar
+    if (d.motivo === 'QR ya usado') {
+      reproducirSonido('error');
+      abrirModalSalida(d.visita.nombreVisitante, d.visita.apartamento, token);
+      return;
+    }
+
+    // Luego visita recurrente
+    r = await fetch(`${API}/validar-recurrente/${token}`, { headers: authHeaders() });
+    d = await r.json();
+
+    if (d.valido) {
+      setEstado('success', '✅ Acceso permitido (recurrente)');
       resultado.innerHTML = `
         <div class="item-list">
           <div class="info">
-            <strong>Acceso denegado</strong>
-            <div class="meta">${escapeHtml(d.motivo)}</div>
+            <strong>${escapeHtml(d.visita.nombreVisitante)}</strong>
+            <div class="meta">${escapeHtml(d.visita.tipo || 'Recurrente')} · Recurrente</div>
           </div>
+          <span class="badge aprobado">PERMITIDO</span>
         </div>`;
-      // Notificación sonora y visual de error
-      reproducirSonido('error');
-      const lector = document.getElementById('lector');
-      if (lector) {
-        lector.classList.add('scanner-error');
-        setTimeout(() => lector.classList.remove('scanner-error'), 800);
+      reproducirSonido('success');
+      const lector2 = document.getElementById('lector');
+      if (lector2) {
+        lector2.classList.add('scanner-success');
+        setTimeout(() => lector2.classList.remove('scanner-success'), 800);
       }
+      abrirAlertaAcceso(d.visita.nombreVisitante, d.visita.apartamento || '—');
+      return;
+    }
+
+    // Acceso denegado por cualquier otro motivo
+    setEstado('error', '❌ Acceso denegado');
+    resultado.innerHTML = `
+      <div class="item-list">
+        <div class="info">
+          <strong>Acceso denegado</strong>
+          <div class="meta">${escapeHtml(d.motivo)}</div>
+        </div>
+      </div>`;
+    reproducirSonido('error');
+    const lector3 = document.getElementById('lector');
+    if (lector3) {
+      lector3.classList.add('scanner-error');
+      setTimeout(() => lector3.classList.remove('scanner-error'), 800);
     }
   } catch (err) {
     setEstado('error', 'Error de conexión');

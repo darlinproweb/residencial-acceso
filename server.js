@@ -268,7 +268,7 @@ app.get('/api/validar/:token', autenticado, rol('seguridad'), async (req, res) =
     .single();
 
   if (error || !visita) return res.json({ valido: false, motivo: 'QR no valido' });
-  if (visita.usado) return res.json({ valido: false, motivo: 'QR ya usado' });
+  if (visita.usado) return res.json({ valido: false, motivo: 'QR ya usado', visita: { nombreVisitante: visita.nombre_visitante, apartamento: visita.residente_apartamento } });
 
   if (visita.fecha_valida) {
     const hoy = new Date().toISOString().split('T')[0];
@@ -297,6 +297,31 @@ app.get('/api/validar/:token', autenticado, rol('seguridad'), async (req, res) =
       apartamento: visita.residente_apartamento
     }
   });
+});
+
+// ---------- Seguridad: Registrar salida ----------
+app.post('/api/salida/:token', autenticado, rol('seguridad'), async (req, res) => {
+  const { data: visita, error } = await supabase
+    .from('visitas')
+    .select('*')
+    .eq('token', req.params.token)
+    .single();
+
+  if (error || !visita) return res.status(404).json({ error: 'Visita no encontrada' });
+
+  await supabase
+    .from('visitas')
+    .update({ fecha_salida: new Date().toISOString() })
+    .eq('id', visita.id);
+
+  await supabase.from('historial').insert([{
+    visita_id: visita.id,
+    tipo: 'salida',
+    observacion: 'Salida registrada por seguridad',
+    usuario: req.usuario.nombre
+  }]);
+
+  res.json({ ok: true });
 });
 
 // ---------- Seguridad: Visita sin aviso ----------
