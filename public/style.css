@@ -540,6 +540,34 @@ textarea {
   color: var(--color-primary);
 }
 
+.scanner-box.scanner-success {
+  border-style: solid;
+  border-color: var(--color-success);
+  background: #f0fdf4;
+  color: var(--color-success);
+  animation: parpadeoExito 0.6s ease;
+}
+
+.scanner-box.scanner-error {
+  border-style: solid;
+  border-color: var(--color-danger);
+  background: #fef2f2;
+  color: var(--color-danger);
+  animation: parpadeoError 0.6s ease;
+}
+
+@keyframes parpadeoExito {
+  0% { box-shadow: 0 0 0 0 var(--color-success); }
+  70% { box-shadow: 0 0 0 12px rgba(5, 150, 105, 0); }
+  100% { box-shadow: 0 0 0 0 var(--color-success); }
+}
+
+@keyframes parpadeoError {
+  0% { box-shadow: 0 0 0 0 var(--color-danger); }
+  70% { box-shadow: 0 0 0 12px rgba(220, 38, 38, 0); }
+  100% { box-shadow: 0 0 0 0 var(--color-danger); }
+}
+
 .scanner-status {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);

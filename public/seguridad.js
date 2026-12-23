@@ -135,6 +135,34 @@ btnToggleCamara.addEventListener('click', () => {
 btnRefrescarHistorial.addEventListener('click', cargarHistorial);
 btnRefrescarVisitasHoy.addEventListener('click', cargarVisitasHoy);
 
+function reproducirSonido(tipo) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    if (tipo === 'success') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.15);
+      gain.gain.setValueAtTime(0.1, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.2);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.2);
+    } else if (tipo === 'error') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(150, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(100, ctx.currentTime + 0.3);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.4);
+    }
+  } catch (_) {}
+}
+
 function scannerPause() {
   scannerActive = false;
   if (scanner) scanner.pause();
@@ -199,6 +227,14 @@ async function validar(token) {
         'Apartamento/Casa: ' + escapeHtml(d.visita.apartamento)
       );
 
+      // Notificación sonora y visual de éxito
+      reproducirSonido('success');
+      const lector = document.getElementById('lector');
+      if (lector) {
+        lector.classList.add('scanner-success');
+        setTimeout(() => lector.classList.remove('scanner-success'), 800);
+      }
+
       // Mostrar alerta modal con nombre y apartamento/casa, y esperar a que el
       // seguridad acepte antes de reanudar el escaneo (sin recargar la página).
       abrirAlertaAcceso(d.visita.nombreVisitante, d.visita.apartamento);
@@ -212,6 +248,13 @@ async function validar(token) {
             <div class="meta">${escapeHtml(d.motivo)}</div>
           </div>
         </div>`;
+      // Notificación sonora y visual de error
+      reproducirSonido('error');
+      const lector = document.getElementById('lector');
+      if (lector) {
+        lector.classList.add('scanner-error');
+        setTimeout(() => lector.classList.remove('scanner-error'), 800);
+      }
     }
   } catch (err) {
     setEstado('error', 'Error de conexión');
