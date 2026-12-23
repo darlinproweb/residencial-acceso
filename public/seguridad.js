@@ -9,6 +9,7 @@ const btnSalir = document.getElementById('salir');
 const btnValidarManual = document.getElementById('btnValidarManual');
 const btnToggleCamara = document.getElementById('btnToggleCamara');
 const btnRefrescarHistorial = document.getElementById('btnRefrescarHistorial');
+const btnExportarHistorial = document.getElementById('btnExportarHistorial');
 const historialLista = document.getElementById('historialLista');
 const btnRefrescarVisitasHoy = document.getElementById('btnRefrescarVisitasHoy');
 const visitasHoyLista = document.getElementById('visitasHoyLista');
@@ -170,6 +171,33 @@ if (buscarVisitasHoy) {
       return visitante.includes(q) || apartamento.includes(q);
     });
     renderVisitasHoy(filtrado);
+  });
+}
+
+if (btnExportarHistorial) {
+  btnExportarHistorial.addEventListener('click', () => {
+    if (!datosHistorial || datosHistorial.length === 0) {
+      setEstado('error', 'No hay datos para exportar');
+      return;
+    }
+
+    const filas = datosHistorial.map(item => {
+      const visitante = item.visitas?.nombre_visitante || 'Visitante recurrente';
+      const apartamento = item.visitas?.residente_apartamento || '—';
+      const fecha = item.fecha_creacion || '—';
+      const autorizadoPor = item.usuario || '—';
+      const tipo = item.tipo === 'permitido' ? 'Permitido' : item.tipo;
+      return `"${escapeHtml(visitante)}","${escapeHtml(apartamento)}","${escapeHtml(fecha)}","${escapeHtml(tipo)}","${escapeHtml(autorizadoPor)}"`;
+    });
+
+    const csv = 'Visitante,Apartamento,Fecha,Tipo,Autorizado por\n' + filas.join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = `historial-accesos-${new Date().toISOString().split('T')[0]}.csv`;
+    enlace.click();
+    URL.revokeObjectURL(url);
   });
 }
 
