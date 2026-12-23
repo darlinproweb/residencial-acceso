@@ -293,7 +293,8 @@ if (btnSalidaConfirmar) {
         setEstado('error', '❌ ' + (d.error || 'Error al registrar salida'));
       }
     } catch (err) {
-      setEstado('error', 'Error de conexión');
+      setEstado('error', 'Sin conexión');
+      try { await guardarPendiente('salida', tokenSalidaPendiente, {}); } catch (_) {}
     } finally {
       btnSalidaConfirmar.disabled = false;
     }
@@ -396,8 +397,15 @@ async function validar(token) {
       setTimeout(() => lector3.classList.remove('scanner-error'), 800);
     }
   } catch (err) {
-    setEstado('error', 'Error de conexión');
-    resultado.innerHTML = `<div class="empty-state"><p>No se pudo conectar con el servidor.</p></div>`;
+    setEstado('error', 'Sin conexión');
+    resultado.innerHTML = `<div class="empty-state"><p>Sin conexión. La operación se guardará para sincronizar al volver.</p></div>`;
+    try { await guardarPendiente('validar', token, {}); } catch (_) {}
+    reproducirSonido('error');
+    const lectorErr = document.getElementById('lector');
+    if (lectorErr) {
+      lectorErr.classList.add('scanner-error');
+      setTimeout(() => lectorErr.classList.remove('scanner-error'), 800);
+    }
   }
 
   setTimeout(() => {
@@ -443,6 +451,110 @@ fNotif.addEventListener('submit', async (e) => {
   fNotif.reset();
   setBtnLoading(btnEnviarAviso, false);
 });
+
+// ---------- IndexedDB: cola de sincronización offline ----------
+const DB_NAME = 'residencial-offline';
+const DB_STORE = 'pendientes';
+
+function abrirDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore(DB_STORE, { keyPath: 'id', autoIncrement: true });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function guardarPendiente(tipo, token, datos) {
+  return abrirDB().then((db) => {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      const store = tx.objectStore(DB_STORE);
+      store.add({ tipo, token, datos, fecha: new Date().toISOString() });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  });
+}
+
+function obtenerPendientes() {
+  return abrirDB().then((db) => {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readonly');
+      const store = tx.objectStore(DB_STORE);
+      const req = store.getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(tx.error);
+    });
+  });
+}
+
+function eliminarPendiente(id) {
+  return abrirDB().then((db) => {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      const store = tx.objectStore(DB_STORE);
+      store.delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  });
+}
+
+async function sincronizarPendientes() {
+  const pendientes = await obtenerPendientes();
+  if (pendientes.length === 0) return;
+
+  setEstado('ready', `Sincronizando ${pendientes.length} operación(es) pendiente(s)...`);
+
+  for (const p of pendientes) {
+    try {
+      if (p.tipo === 'validar') {
+        const r = await fetch(`${API}/validar/${p.token}`, { headers: authHeaders() });
+        const d = await r.json();
+        if (d.ok || d.valido) {
+          await eliminarPendiente(p.id);
+        }
+      } else if (p.tipo === 'salida') {
+        const r = await fetch(`${API}/salida/${p.token}`, { method: 'POST', headers: authHeaders() });
+        const d = await r.json();
+        if (d.ok) {
+          await eliminarPendiente(p.id);
+        }
+      }
+    } catch (err) {
+      // Se queda en la cola para el próximo intento
+    }
+  }
+
+  const restantes = await obtenerPendientes();
+  if (restantes.length === 0) {
+    setEstado('ready', 'Listo para escanear...');
+  } else {
+    setEstado('ready', `${restantes.length} operación(es) aún pendiente(s)`);
+  }
+}
+
+// ---------- Indicador de conexión ----------
+const conexionIndicador = document.createElement('span');
+conexionIndicador.id = 'conexionIndicador';
+conexionIndicador.style.cssText = 'display:inline-flex;align-items:center;gap:var(--space-2);font-size:12px;padding:var(--space-2) var(--space-4);border-radius:var(--radius-md);background:var(--color-surface);border:1px solid var(--color-border);margin-left:var(--space-3);';
+conexionIndicador.innerHTML = '<span id="conexionPunto" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--color-success);"></span><span id="conexionTexto">En línea</span>';
+
+function actualizarIndicadorConexion() {
+  const punto = document.getElementById('conexionPunto');
+  const texto = document.getElementById('conexionTexto');
+  if (!punto || !texto) return;
+  if (navigator.onLine) {
+    punto.style.background = 'var(--color-success)';
+    texto.textContent = 'En línea';
+  } else {
+    punto.style.background = 'var(--color-danger)';
+    texto.textContent = 'Sin conexión';
+  }
+}
 
 function escapeHtml(texto) {
   if (!texto) return '';
@@ -555,4 +667,18 @@ async function cargarVisitasHoy() {
   }
 }
 
+// Eventos de conexión
+window.addEventListener('online', () => {
+  actualizarIndicadorConexion();
+  sincronizarPendientes();
+});
+window.addEventListener('offline', actualizarIndicadorConexion);
+
+// Agregar indicador de conexión a la navbar
+const navbarActions = document.querySelector('.navbar-actions');
+if (navbarActions) {
+  navbarActions.insertAdjacentElement('beforebegin', conexionIndicador);
+}
+
+actualizarIndicadorConexion();
 cargar();
