@@ -33,6 +33,7 @@
     <div class="tabs">
       <button class="tab-btn active" data-tab="escaneo">📷 Escanear QR</button>
       <button class="tab-btn" data-tab="notificar">⚠️ Visita sin aviso</button>
+      <button class="tab-btn" data-tab="historial">📜 Historial</button>
     </div>
 
     <!-- Tab: Escaneo -->
@@ -76,6 +77,21 @@
       </div>
     </div>
 
+    <!-- Tab: Historial -->
+    <div id="tab-historial" class="tab-content oculto">
+      <div class="card">
+        <div class="card-header">
+          <h3>📜 Historial de accesos</h3>
+          <button class="btn btn-secondary btn-sm" id="btnRefrescarHistorial">Refrescar</button>
+        </div>
+        <div class="card-body">
+          <div id="historialLista" class="empty-state">
+            <p>Cargando historial...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Tab: Notificar -->
     <div id="tab-notificar" class="tab-content oculto">
       <div class="card">
@@ -107,6 +123,6 @@
 
   <script src="sw-register.js"></script>
   <script src="https://unpkg.com/html5-qrcode"></script>
-  <script src="seguridad.js?v=3"></script>
+  <script src="seguridad.js?v=4"></script>
 </body>
 </html>

@@ -632,6 +632,17 @@ app.get('/api/validar-recurrente/:token', autenticado, rol('seguridad'), async (
   });
 });
 
+// ---------- Seguridad: Historial de accesos ----------
+app.get('/api/historial', autenticado, rol('seguridad'), async (req, res) => {
+  const { data, error } = await supabase
+    .from('historial')
+    .select('*, visitas(nombre_visitante, residente_apartamento)')
+    .order('fecha_creacion', { ascending: false });
+
+  if (error) return res.status(500).json({ error: error.message });
+  res.json(data || []);
+});
+
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });

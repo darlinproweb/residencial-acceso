@@ -633,6 +633,15 @@ textarea {
   .card-body { padding: var(--space-3) var(--space-4); }
 }
 
+/* ---------- Historial de accesos ---------- */
+.historial-item {
+  border-left: 4px solid var(--color-primary);
+}
+
+.historial-item .badge {
+  margin-bottom: var(--space-1);
+}
+
 /* ---------- Modal: Acceso permitido ---------- */
 .modal-backdrop {
   position: fixed;

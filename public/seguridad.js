@@ -8,6 +8,8 @@ const btnEnviarAviso = document.getElementById('btnEnviarAviso');
 const btnSalir = document.getElementById('salir');
 const btnValidarManual = document.getElementById('btnValidarManual');
 const btnToggleCamara = document.getElementById('btnToggleCamara');
+const btnRefrescarHistorial = document.getElementById('btnRefrescarHistorial');
+const historialLista = document.getElementById('historialLista');
 
 function getToken() {
   return localStorage.getItem('token');
@@ -45,6 +47,10 @@ async function cargar() {
 
       if (target !== 'escaneo') {
         if (camaraEncendida) apagarCamara();
+      }
+
+      if (target === 'historial') {
+        cargarHistorial();
       }
     });
   });
@@ -119,6 +125,8 @@ btnToggleCamara.addEventListener('click', () => {
     iniciarEscaneo();
   }
 });
+
+btnRefrescarHistorial.addEventListener('click', cargarHistorial);
 
 function scannerPause() {
   scannerActive = false;
@@ -252,6 +260,49 @@ function escapeHtml(texto) {
   const div = document.createElement('div');
   div.textContent = texto;
   return div.innerHTML;
+}
+
+async function cargarHistorial() {
+  if (!historialLista) return;
+  historialLista.innerHTML = '<div class="empty-state"><p>Cargando historial...</p></div>';
+
+  try {
+    const r = await fetch(`${API}/historial`, { headers: authHeaders() });
+    const lista = await r.json();
+
+    if (!lista || lista.length === 0) {
+      historialLista.innerHTML = '<div class="empty-state"><p>No hay accesos registrados.</p></div>';
+      return;
+    }
+
+    historialLista.innerHTML = lista.map(item => {
+      const visitante = item.visitas?.nombre_visitante || 'Visitante recurrente';
+      const apartamento = item.visitas?.residente_apartamento || '—';
+      const fecha = item.fecha_creacion
+        ? new Date(item.fecha_creacion).toLocaleString('es-ES', {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+          })
+        : '—';
+      const autorizadoPor = item.usuario || '—';
+      const tipo = item.tipo === 'permitido' ? '✅ Permitido' : item.tipo;
+
+      return `
+        <div class="item-list historial-item">
+          <div class="info">
+            <strong>${escapeHtml(visitante)}</strong>
+            <div class="meta">${escapeHtml(apartamento)} · ${escapeHtml(fecha)}</div>
+          </div>
+          <div style="text-align: right;">
+            <div class="badge aprobado">${escapeHtml(tipo)}</div>
+            <div class="meta" style="margin-top: var(--space-1);">Por: ${escapeHtml(autorizadoPor)}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    historialLista.innerHTML = '<div class="empty-state"><p>Error al cargar el historial.</p></div>';
+  }
 }
 
 cargar();
