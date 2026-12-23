@@ -12,6 +12,11 @@ const btnRefrescarHistorial = document.getElementById('btnRefrescarHistorial');
 const historialLista = document.getElementById('historialLista');
 const btnRefrescarVisitasHoy = document.getElementById('btnRefrescarVisitasHoy');
 const visitasHoyLista = document.getElementById('visitasHoyLista');
+const buscarHistorial = document.getElementById('buscarHistorial');
+const buscarVisitasHoy = document.getElementById('buscarVisitasHoy');
+
+let datosHistorial = [];
+let datosVisitasHoy = [];
 
 const modalSalida = document.getElementById('modalSalida');
 const modalSalidaNombre = document.getElementById('modalSalidaNombre');
@@ -142,6 +147,31 @@ btnToggleCamara.addEventListener('click', () => {
 
 btnRefrescarHistorial.addEventListener('click', cargarHistorial);
 btnRefrescarVisitasHoy.addEventListener('click', cargarVisitasHoy);
+
+if (buscarHistorial) {
+  buscarHistorial.addEventListener('input', () => {
+    const q = buscarHistorial.value.toLowerCase();
+    const filtrado = datosHistorial.filter(item => {
+      const visitante = (item.visitas?.nombre_visitante || '').toLowerCase();
+      const apartamento = (item.visitas?.residente_apartamento || '').toLowerCase();
+      const usuario = (item.usuario || '').toLowerCase();
+      return visitante.includes(q) || apartamento.includes(q) || usuario.includes(q);
+    });
+    renderHistorial(filtrado);
+  });
+}
+
+if (buscarVisitasHoy) {
+  buscarVisitasHoy.addEventListener('input', () => {
+    const q = buscarVisitasHoy.value.toLowerCase();
+    const filtrado = datosVisitasHoy.filter(item => {
+      const visitante = (item.nombre_visitante || '').toLowerCase();
+      const apartamento = (item.apartamento || '').toLowerCase();
+      return visitante.includes(q) || apartamento.includes(q);
+    });
+    renderVisitasHoy(filtrado);
+  });
+}
 
 function reproducirSonido(tipo) {
   try {
@@ -393,6 +423,40 @@ function escapeHtml(texto) {
   return div.innerHTML;
 }
 
+function renderHistorial(lista) {
+  if (!historialLista) return;
+  if (!lista || lista.length === 0) {
+    historialLista.innerHTML = '<div class="empty-state"><p>No se encontraron coincidencias.</p></div>';
+    return;
+  }
+
+  historialLista.innerHTML = lista.map(item => {
+    const visitante = item.visitas?.nombre_visitante || 'Visitante recurrente';
+    const apartamento = item.visitas?.residente_apartamento || '—';
+    const fecha = item.fecha_creacion
+      ? new Date(item.fecha_creacion).toLocaleString('es-ES', {
+          day: '2-digit', month: '2-digit', year: 'numeric',
+          hour: '2-digit', minute: '2-digit'
+        })
+      : '—';
+    const autorizadoPor = item.usuario || '—';
+    const tipo = item.tipo === 'permitido' ? '✅ Permitido' : item.tipo;
+
+    return `
+      <div class="item-list historial-item">
+        <div class="info">
+          <strong>${escapeHtml(visitante)}</strong>
+          <div class="meta">${escapeHtml(apartamento)} · ${escapeHtml(fecha)}</div>
+        </div>
+        <div style="text-align: right;">
+          <div class="badge aprobado">${escapeHtml(tipo)}</div>
+          <div class="meta" style="margin-top: var(--space-1);">Por: ${escapeHtml(autorizadoPor)}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 async function cargarHistorial() {
   if (!historialLista) return;
   historialLista.innerHTML = '<div class="empty-state"><p>Cargando historial...</p></div>';
@@ -400,40 +464,47 @@ async function cargarHistorial() {
   try {
     const r = await fetch(`${API}/historial`, { headers: authHeaders() });
     const lista = await r.json();
+    datosHistorial = lista || [];
 
-    if (!lista || lista.length === 0) {
+    if (datosHistorial.length === 0) {
       historialLista.innerHTML = '<div class="empty-state"><p>No hay accesos registrados.</p></div>';
       return;
     }
 
-    historialLista.innerHTML = lista.map(item => {
-      const visitante = item.visitas?.nombre_visitante || 'Visitante recurrente';
-      const apartamento = item.visitas?.residente_apartamento || '—';
-      const fecha = item.fecha_creacion
-        ? new Date(item.fecha_creacion).toLocaleString('es-ES', {
-            day: '2-digit', month: '2-digit', year: 'numeric',
-            hour: '2-digit', minute: '2-digit'
-          })
-        : '—';
-      const autorizadoPor = item.usuario || '—';
-      const tipo = item.tipo === 'permitido' ? '✅ Permitido' : item.tipo;
-
-      return `
-        <div class="item-list historial-item">
-          <div class="info">
-            <strong>${escapeHtml(visitante)}</strong>
-            <div class="meta">${escapeHtml(apartamento)} · ${escapeHtml(fecha)}</div>
-          </div>
-          <div style="text-align: right;">
-            <div class="badge aprobado">${escapeHtml(tipo)}</div>
-            <div class="meta" style="margin-top: var(--space-1);">Por: ${escapeHtml(autorizadoPor)}</div>
-          </div>
-        </div>
-      `;
-    }).join('');
+    renderHistorial(datosHistorial);
   } catch (err) {
     historialLista.innerHTML = '<div class="empty-state"><p>Error al cargar el historial.</p></div>';
   }
+}
+
+function renderVisitasHoy(lista) {
+  if (!visitasHoyLista) return;
+  if (!lista || lista.length === 0) {
+    visitasHoyLista.innerHTML = '<div class="empty-state"><p>No se encontraron coincidencias.</p></div>';
+    return;
+  }
+
+  visitasHoyLista.innerHTML = lista.map(item => {
+    const fechaValida = item.fecha_valida ? new Date(item.fecha_valida).toLocaleDateString('es-ES', {
+      day: '2-digit', month: '2-digit', year: 'numeric'
+    }) : 'Hoy';
+    const horaCreacion = item.fecha_creacion
+      ? new Date(item.fecha_creacion).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+      : '—';
+
+    return `
+      <div class="item-list historial-item visitas-hoy-item">
+        <div class="info">
+          <strong>${escapeHtml(item.nombre_visitante)}</strong>
+          <div class="meta">${escapeHtml(item.apartamento)} · ${escapeHtml(fechaValida)} · ${escapeHtml(horaCreacion)}</div>
+          ${item.motivo ? `<div class="meta" style="margin-top: var(--space-1);">${escapeHtml(item.motivo)}</div>` : ''}
+        </div>
+        <div style="text-align: right;">
+          <span class="badge pendiente">Pendiente</span>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 async function cargarVisitasHoy() {
@@ -443,33 +514,14 @@ async function cargarVisitasHoy() {
   try {
     const r = await fetch(`${API}/visitas-hoy`, { headers: authHeaders() });
     const lista = await r.json();
+    datosVisitasHoy = lista || [];
 
-    if (!lista || lista.length === 0) {
+    if (datosVisitasHoy.length === 0) {
       visitasHoyLista.innerHTML = '<div class="empty-state"><p>No hay visitas esperadas para hoy.</p></div>';
       return;
     }
 
-    visitasHoyLista.innerHTML = lista.map(item => {
-      const fechaValida = item.fecha_valida ? new Date(item.fecha_valida).toLocaleDateString('es-ES', {
-        day: '2-digit', month: '2-digit', year: 'numeric'
-      }) : 'Hoy';
-      const horaCreacion = item.fecha_creacion
-        ? new Date(item.fecha_creacion).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
-        : '—';
-
-      return `
-        <div class="item-list historial-item visitas-hoy-item">
-          <div class="info">
-            <strong>${escapeHtml(item.nombre_visitante)}</strong>
-            <div class="meta">${escapeHtml(item.apartamento)} · ${escapeHtml(fechaValida)} · ${escapeHtml(horaCreacion)}</div>
-            ${item.motivo ? `<div class="meta" style="margin-top: var(--space-1);">${escapeHtml(item.motivo)}</div>` : ''}
-          </div>
-          <div style="text-align: right;">
-            <span class="badge pendiente">Pendiente</span>
-          </div>
-        </div>
-      `;
-    }).join('');
+    renderVisitasHoy(datosVisitasHoy);
   } catch (err) {
     visitasHoyLista.innerHTML = '<div class="empty-state"><p>Error al cargar visitas de hoy.</p></div>';
   }

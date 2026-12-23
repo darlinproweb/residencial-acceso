@@ -100,6 +100,10 @@
           <button class="btn btn-secondary btn-sm" id="btnRefrescarHistorial">Refrescar</button>
         </div>
         <div class="card-body">
+          <div class="input-group" style="margin-bottom: var(--space-3);">
+            <label>Buscar visitante o apartamento</label>
+            <input type="text" id="buscarHistorial" placeholder="Escriba nombre o apartamento...">
+          </div>
           <div id="historialLista" class="empty-state">
             <p>Cargando historial...</p>
           </div>
@@ -115,6 +119,10 @@
           <button class="btn btn-secondary btn-sm" id="btnRefrescarVisitasHoy">Refrescar</button>
         </div>
         <div class="card-body">
+          <div class="input-group" style="margin-bottom: var(--space-3);">
+            <label>Buscar visitante o apartamento</label>
+            <input type="text" id="buscarVisitasHoy" placeholder="Escriba nombre o apartamento...">
+          </div>
           <div id="visitasHoyLista" class="empty-state">
             <p>Cargando visitas esperadas...</p>
           </div>
@@ -153,6 +161,6 @@
 
   <script src="sw-register.js"></script>
   <script src="https://unpkg.com/html5-qrcode"></script>
-  <script src="seguridad.js?v=7"></script>
+  <script src="seguridad.js?v=8"></script>
 </body>
 </html>
